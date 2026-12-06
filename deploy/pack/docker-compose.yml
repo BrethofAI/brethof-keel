@@ -1,0 +1,89 @@
+# Brethof Keel: the pack a customer starts. Two containers:
+#   keel       Postgres with the chat archive, the knowledge bases and the application databases, and Keel's door
+#   embedder   the embedding model behind search by meaning (the same container the Brain shipped; it is its own
+#              container on purpose, so anything else can be pointed at it over its API: founder 2026-12-01)
+# In .env beside this file:
+#   KEEL_VERSION     the release, e.g. 0.1.6
+#   EMBEDDER_VERSION the embedder's release
+#   KEEL_KEY         the install's own key (owner)
+#   KEEL_DATA        a folder for Keel's data (the only thing to back up)
+#   KEEL_MODEL_DIR   the folder holding the embedding model (embeddinggemma-300m-onnx)
+#   KEEL_PORT        the port on this machine, default 8700
+#   KEEL_NAME        the name of this Keel, default keel; a second Keel on the same machine needs its own name and port
+# The encrypted door, for a Keel that other machines reach (leave it out on one machine: 127.0.0.1 never leaves it):
+#   COMPOSE_PROFILES=tls   starts the third container, `door`
+#   KEEL_DOMAIN      the name the others use, e.g. keel.example.com (a public name pointing at this machine), or a
+#                    name or address on your own network
+#   KEEL_CERT        an email address: a public certificate, fetched and renewed by itself (the name must be public
+#                    and port 443 reachable); or `internal` (default): a certificate made here, whose root
+#                    (KEEL_DATA/tls/caddy/pki/authorities/local/root.crt) you install on the machines that connect
+#   KEEL_TLS_PORT    default 443
+# It speaks TLS 1.3 only and negotiates the hybrid post-quantum key exchange X25519MLKEM768 (classic and post-quantum
+# together) with every client that offers it; its certificates are P-384.
+# The project's name is KEEL_NAME, never the folder's: two Keels in folders both called "keel" would otherwise be one
+# project to compose, and starting the second would replace the first's container.
+name: ${KEEL_NAME:-keel}
+services:
+  keel:
+    image: ${KEEL_IMAGE:-downloads.brethof.ai/keel}:${KEEL_VERSION:?set in .env}
+    container_name: ${KEEL_NAME:-keel}
+    restart: unless-stopped
+    shm_size: 1g
+    environment:
+      KEEL_KEY: ${KEEL_KEY:?set in .env}
+      KEEL_EMBEDDER_URL: http://embedder:8202
+      KEEL_RERANKER_URL: ""
+      KEEL_MODEL_URL: ""            # the models Keel uses for itself are set on the settings page, tab Models
+      KEEL_PING_URL: ${KEEL_PING_URL:-}      # where the daily ping goes; empty = Brethof (switch it off on the settings page, tab Rules)
+      KEEL_PING_RECEIVER: ${KEEL_PING_RECEIVER:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # a model server on this machine, reached from inside the container
+    ports:
+      - "127.0.0.1:${KEEL_PORT:-8700}:8700"
+    volumes:
+      - ${KEEL_DATA:?set in .env}:/data
+    depends_on: [embedder]
+    networks: [keel]
+  embedder:
+    image: ${EMBEDDER_IMAGE:-downloads.brethof.ai/keel-embedder}:${EMBEDDER_VERSION:?set in .env}
+    container_name: ${KEEL_NAME:-keel}-embedder
+    restart: unless-stopped
+    cpus: ${EMBEDDER_CPUS:-3}
+    environment:
+      EMBED_MODEL_DIR: /model
+    volumes:
+      - ${KEEL_MODEL_DIR:?set in .env}:/model:ro
+    networks: [keel]
+  door:
+    profiles: [tls]
+    image: ${DOOR_IMAGE:-caddy}:${DOOR_VERSION:-2.10}
+    container_name: ${KEEL_NAME:-keel}-door
+    restart: unless-stopped
+    environment:
+      KEEL_DOMAIN: ${KEEL_DOMAIN:-localhost}
+      KEEL_CERT: ${KEEL_CERT:-internal}
+    configs:
+      - source: door
+        target: /etc/caddy/Caddyfile
+    ports:
+      - "${KEEL_TLS_PORT:-443}:443"
+    volumes:
+      - ${KEEL_DATA:?set in .env}/tls:/data
+    depends_on: [keel]
+    networks: [keel]
+configs:
+  door:
+    content: |
+      {
+        key_type p384
+        auto_https disable_redirects
+      }
+      https://{$$KEEL_DOMAIN} {
+        tls {$$KEEL_CERT} {
+          protocols tls1.3
+        }
+        reverse_proxy keel:8700
+      }
+networks:
+  keel:
+    driver: bridge
