@@ -42,7 +42,11 @@ if ($LASTEXITCODE -ne 0) { Fail 'docker compose does not answer. Is Docker Deskt
 Native { docker info 2>$null | Out-Null }
 if ($LASTEXITCODE -ne 0) { Fail 'Docker does not answer. Start Docker Desktop and run this again.' }
 
-$Version = if ($env:KEEL_VERSION) { $env:KEEL_VERSION } else { (Invoke-WebRequest -UseBasicParsing "$Base/latest.txt").Content.Trim() }
+# latest.txt is served as a plain file of bytes, so its content arrives as bytes, not as text
+$Version = if ($env:KEEL_VERSION) { $env:KEEL_VERSION } else {
+    $c = (Invoke-WebRequest -UseBasicParsing "$Base/latest.txt").Content
+    if ($c -is [byte[]]) { $c = [Text.Encoding]::ASCII.GetString($c) }
+    "$c".Trim() }
 if (-not $Version) { Fail 'no version is published yet (set $env:KEEL_VERSION to try a build)' }
 Write-Host "version $Version into $Dir"
 
