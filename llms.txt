@@ -1,0 +1,14 @@
+# Brethof Keel
+
+> A self-hosted data backend that extends AI agent memory with shared knowledge, searchable history, and pre-searched context for every prompt.
+
+Written in Python and run via Docker on Linux or Windows. It includes a database, semantic search, and project documentation features. The repository contains the core code, install scripts, and agent skills.
+
+## Docs
+
+- [Brethof Keel](https://raw.githubusercontent.com/BrethofAI/brethof-keel/main/README.md): Overview, installation steps, and how Keel extends agent memory with pre-searched context and shared knowledge.
+- [Install](https://github.com/BrethofAI/brethof-keel/blob/main/README.md#install): Docker installation commands for Linux and Windows, including model download, key generation, and upgrade instructions.
+- [Why it is different](https://github.com/BrethofAI/brethof-keel/blob/main/README.md#why-it-is-different): Differentiators including pre-searched prompts, shared memory, self-documenting projects, and local semantic search capabilities.
+- [Agent apps](https://github.com/BrethofAI/brethof-keel/blob/main/README.md#agent-apps): Supported agent apps like Claude Code and Hermes, with one install command per app.
+- [What is in this repository](https://github.com/BrethofAI/brethof-keel/blob/main/README.md#what-is-in-this-repository): Repository structure listing Keel source, Docker build files, deploy scripts, ping receiver, and agent skills.
+- [Brethof Keel commercial licence](https://raw.githubusercontent.com/BrethofAI/brethof-keel/main/COMMERCIAL-LICENSE.md): Commercial license terms covering usage rights, restrictions, pricing, term length, evaluation period, and daily ping details.
